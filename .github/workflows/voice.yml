@@ -22,10 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: s
-        run: echo "stories=$(ls lines/*.json | xargs -n1 basename | sed 's/.json$//' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+        run: echo "stories=$(python3 voice.py --list-missing)" >> "$GITHUB_OUTPUT"
 
   voice:
     needs: list
+    if: needs.list.outputs.stories != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:

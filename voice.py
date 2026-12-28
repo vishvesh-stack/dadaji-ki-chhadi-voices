@@ -15,8 +15,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parent
 RATE = 44100
 EXAG = {"calm": 0.5, "warm": 0.6, "worried": 0.65, "question": 0.6, "sad": 0.55, "whisper": 0.4,
@@ -38,6 +36,7 @@ _model = None
 
 
 def speak(text, speaker, mood):
+    import numpy as np
     global _model
     if _model is None:
         import torch
@@ -60,6 +59,7 @@ def speak(text, speaker, mood):
 
 
 def save_ogg(pcm, path):
+    import numpy as np
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-",
                     "-c:a", "libopus", "-b:a", "48k", str(path)], input=np.asarray(pcm, np.float32).tobytes(),
@@ -68,10 +68,20 @@ def save_ogg(pcm, path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("story")
+    ap.add_argument("story", nargs="?")
+    ap.add_argument("--list-missing", action="store_true", help="print a JSON list of stories with lines to voice")
     ap.add_argument("--shard", default="0/1", help="I/N: voice only every N-th missing line, starting at I")
     ap.add_argument("--tries", type=int, default=4)
     args = ap.parse_args(argv)
+    if args.list_missing:
+        todo = []
+        for f in sorted((ROOT / "lines").glob("*.json")):
+            lines = json.loads(f.read_text(encoding="utf-8"))
+            if any(not (ROOT / "voiced" / f.stem / f"{key(x['say'], x['text'], x.get('mood'))}.ogg").exists()
+                   for x in lines):
+                todo.append(f.stem)
+        print(json.dumps(todo))
+        return 0
     i, n = map(int, args.shard.split("/"))
     lines = json.loads((ROOT / "lines" / f"{args.story}.json").read_text(encoding="utf-8"))
     out = ROOT / "voiced" / args.story
